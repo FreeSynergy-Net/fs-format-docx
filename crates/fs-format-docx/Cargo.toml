@@ -1,0 +1,27 @@
+[package]
+name = "fs-format-docx"
+description = "The format package for Word documents (DOCX, Office Open XML): READ only; the container is checked by the shared zip guard, every part must be listed in its content types, no macros; the text comes out as Markdown with a loss report"
+version.workspace = true
+authors.workspace = true
+repository.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+
+[dependencies]
+# The `Format` trait, `FormatProblem`, `Reading`, `Made`, `LeftOut`, `ReadLimits` (the released object layer).
+fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy" }
+# The declaration of a package (`FormatSpec`).
+fs-kernel-formats = { version = "0.8.0", registry = "freesynergy" }
+# The container is checked by the shared guard BEFORE the foreign converter sees a byte (bounds, names, sizes counted while inflating).
+fs-lib-archive-guard = { version = "0.0.1", registry = "freesynergy" }
+# Foreign code, wrapped and never forked: the DOCX part and Markdown only; the exact version is pinned (as in fs-format-odf).
+ferrodoc = { version = "=1.0.1", default-features = false, features = ["docx", "markdown"] }
+
+[dev-dependencies]
+fs-kernel-interfaces = { version = "0.8.6", registry = "freesynergy", features = ["conformance"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
