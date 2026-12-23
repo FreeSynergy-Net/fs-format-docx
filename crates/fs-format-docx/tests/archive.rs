@@ -106,6 +106,78 @@ fn a_macro_project_is_refused_whatever_the_types_say() {
 }
 
 #[test]
+fn a_macro_type_is_refused_by_the_type_whatever_the_part_is_called() {
+    let types = part(&sound(), "[Content_Types].xml");
+    for kind in [
+        "application/vnd.ms-office.vbaProject",
+        "application/vnd.ms-word.document.macroEnabled.12",
+        "application/vnd.ms-office.activeX+xml",
+    ] {
+        let listed = types.replace(
+            "</Types>",
+            &format!("<Default Extension=\"dat\" ContentType=\"{kind}\"/></Types>"),
+        );
+        let data = edited(
+            &sound(),
+            &[],
+            &[
+                ("[Content_Types].xml", listed.as_bytes()),
+                ("word/innocent.dat", b"x"),
+            ],
+        );
+        assert_eq!(check(&data, &limits()), Err(Refusal::Macros), "{kind}");
+    }
+}
+
+#[test]
+fn an_activex_part_and_an_imported_chunk_are_refused() {
+    let types = part(&sound(), "[Content_Types].xml");
+    let listed = types.replace(
+        "</Types>",
+        "<Default Extension=\"dat\" ContentType=\"application/x-data\"/></Types>",
+    );
+    let with = |name: &str| {
+        edited(
+            &sound(),
+            &[],
+            &[("[Content_Types].xml", listed.as_bytes()), (name, b"x")],
+        )
+    };
+    assert_eq!(
+        check(&with("word/activeX/activeX1.dat"), &limits()),
+        Err(Refusal::Macros)
+    );
+    assert_eq!(
+        check(&with("word/afchunk.dat"), &limits()),
+        Err(Refusal::EmbeddedContent)
+    );
+    let rels = b"<Relationships><Relationship Id=\"r\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk\" Target=\"x\"/></Relationships>";
+    let data = edited(&sound(), &[], &[("word/_rels/document.xml.rels", rels)]);
+    assert_eq!(check(&data, &limits()), Err(Refusal::EmbeddedContent));
+}
+
+#[test]
+fn two_parts_that_differ_only_in_case_are_one_name_and_refused() {
+    let data = edited(
+        &sound(),
+        &[],
+        &[("word/Doc.XML", b"<a/>"), ("word/doc.xml", b"<b/>")],
+    );
+    assert_eq!(
+        check(&data, &limits()),
+        Err(Refusal::Guard(Guard::DuplicateName))
+    );
+}
+
+#[test]
+fn an_external_relationship_is_reported_not_followed() {
+    let rels = b"<Relationships><Relationship Id=\"r1\" Type=\"x\" Target=\"http://example.org/\" TargetMode=\"External\"/></Relationships>";
+    let data = edited(&sound(), &[], &[("word/_rels/document.xml.rels", rels)]);
+    assert!(check(&data, &limits()).unwrap().external);
+    assert!(!check(&sound(), &limits()).unwrap().external);
+}
+
+#[test]
 fn the_rules_of_the_guard_hold_for_a_docx_too() {
     let nested = edited(&sound(), &[], &[("word/inner.docx", b"x")]);
     assert_eq!(

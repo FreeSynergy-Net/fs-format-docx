@@ -51,6 +51,12 @@ fn left_out(found: Inventory) -> Vec<LeftOut> {
             "this file has pictures; none is carried",
         ));
     }
+    if found.external {
+        out.push(LeftOut::new(
+            "external relationships",
+            "this file points outside itself (links, linked pictures or templates); none is followed or carried",
+        ));
+    }
     if found.objects {
         out.push(LeftOut::new(
             "embedded objects",

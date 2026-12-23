@@ -17,6 +17,8 @@ pub enum Refusal {
     UnlistedPart,
     /// The container holds a macro (a VBA project): never read.
     Macros,
+    /// The package imports another document (an `altChunk`): never read.
+    EmbeddedContent,
     /// The converter could not read the document.
     Unreadable,
 }
@@ -36,6 +38,7 @@ impl Refusal {
             Self::NotDocx => "docx-not-docx".to_owned(),
             Self::UnlistedPart => "docx-unlisted-part".to_owned(),
             Self::Macros => "docx-macros".to_owned(),
+            Self::EmbeddedContent => "docx-embedded-content".to_owned(),
             Self::Unreadable => "docx-unreadable".to_owned(),
         }
     }

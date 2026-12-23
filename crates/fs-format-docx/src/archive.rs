@@ -4,7 +4,11 @@
 //! Pattern: Adapter over the shared guard (`fs-lib-archive-guard`): the DOCX facts are data ([`POLICY`]) and the type rules are
 //! here; every bound and every container rule is the guard's.
 
-use fs_lib_archive_guard::{Limits, Policy, check as guard, entry_names, read_entry};
+use std::collections::HashSet;
+
+use fs_lib_archive_guard::{
+    Limits, Policy, Refusal as Guard, check as guard, entry_names, read_entry,
+};
 
 use crate::content_types::ContentTypes;
 use crate::refusal::Refusal;
@@ -31,6 +35,8 @@ pub const POLICY: Policy = Policy {
 pub struct Inventory {
     /// Pictures stand in the package.
     pub pictures: bool,
+    /// A relationship points outside the package (`TargetMode="External"`: a link, a linked picture or template).
+    pub external: bool,
     /// Embedded objects stand in the package.
     pub objects: bool,
 }
@@ -49,9 +55,22 @@ pub fn check(data: &[u8], limits: &Limits) -> Result<Inventory, Refusal> {
     if types.type_of("word/document.xml") != Some(MAIN_CONTENT_TYPE) {
         return Err(Refusal::NotDocx);
     }
+    if types.is_macro_capable() {
+        return Err(Refusal::Macros);
+    }
+    let (mut seen, mut external) = (HashSet::new(), false);
     for name in entry_names(data)? {
-        if name.to_ascii_lowercase().contains("vbaproject") {
+        // the names of a package are case-insensitive: two entries that differ only in case are one name to some readers
+        if !seen.insert(name.to_ascii_lowercase()) {
+            return Err(Refusal::Guard(Guard::DuplicateName));
+        }
+        let lower = name.to_ascii_lowercase();
+        if lower.contains("vbaproject") || lower.contains("activex") {
             return Err(Refusal::Macros);
+        }
+        // an imported chunk (`altChunk`) is another document inside this one, read by Word but not by the guard's rules
+        if lower.contains("afchunk") {
+            return Err(Refusal::EmbeddedContent);
         }
         if name == CONTENT_TYPES || name.ends_with('/') {
             continue;
@@ -59,8 +78,17 @@ pub fn check(data: &[u8], limits: &Limits) -> Result<Inventory, Refusal> {
         if types.type_of(&name).is_none() {
             return Err(Refusal::UnlistedPart);
         }
+        if name.to_ascii_lowercase().ends_with(".rels") {
+            let rels = read_entry(data, &name, CONTENT_TYPES_MAX)?;
+            let rels = String::from_utf8_lossy(&rels);
+            if rels.contains("relationships/aFChunk") {
+                return Err(Refusal::EmbeddedContent);
+            }
+            external |= rels.contains("TargetMode=\"External\"");
+        }
     }
     Ok(Inventory {
+        external,
         pictures: found.has("pictures"),
         objects: found.has("objects"),
     })

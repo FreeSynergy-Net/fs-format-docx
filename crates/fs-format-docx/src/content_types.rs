@@ -71,6 +71,20 @@ impl ContentTypes {
         Some(types)
     }
 
+    /// Whether any type names a macro: a macro-enabled document, a `VBA` project or an `ActiveX` control, whatever the parts are called.
+    #[must_use]
+    pub fn is_macro_capable(&self) -> bool {
+        self.defaults
+            .iter()
+            .chain(&self.overrides)
+            .any(|(_, kind)| {
+                let kind = kind.to_ascii_lowercase();
+                kind.contains("macroenabled")
+                    || kind.contains("vbaproject")
+                    || kind.contains("activex")
+            })
+    }
+
     /// The type of the part `name` (no leading slash): its override, else the default of its extension.
     #[must_use]
     pub fn type_of(&self, name: &str) -> Option<&str> {
