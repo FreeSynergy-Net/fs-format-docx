@@ -2,8 +2,9 @@
 //!
 //! Pattern: Value Object – built once; the facts (media type, ending, openness, what is lost) are named here and nowhere else.
 
-use fs_kernel_formats::{Ending, FormatSpec, KindKey, MediaType, Openness};
+use fs_kernel_formats::{Ending, FormatSpec, KindKey, Openness};
 use fs_kernel_interfaces::object::CheckedName as _;
+use fs_kernel_types::MediaType;
 
 /// The media type of a Word document.
 pub const DOCX_MIMETYPE: &str =
